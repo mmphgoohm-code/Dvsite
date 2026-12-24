@@ -1,0 +1,257 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email_verified == true && request.auth.token.email == 'ediymoha@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.size() >= 5 && email.size() <= 150 && email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function isValidWhatsapp(phone) {
+      return phone is string && phone.size() >= 7 && phone.size() <= 24 && phone.matches('^\\+?[0-9\\s\\-]{7,24}$');
+    }
+
+    function isValidPaletteId(paletteId) {
+      return paletteId in [
+        'obsidian-gold',
+        'ivory-gold',
+        'royal-yellow',
+        'midnight-amber',
+        'charcoal-cream',
+        'graphite-champagne'
+      ];
+    }
+
+    function isValidTemplateId(templateId) {
+      return templateId in [
+        'editorial-commerce',
+        'corporate-grid',
+        'minimal-portfolio',
+        'saas-showcase',
+        'landing-funnel',
+        'booking-studio'
+      ];
+    }
+
+    function isValidStatus(status) {
+      return status in ['new', 'reviewing', 'in_progress', 'completed'];
+    }
+
+    function isValidHexColor(val) {
+      return val is string && val.size() == 7 && val.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    function isValidPaletteColors(colors) {
+      return colors is list &&
+        colors.size() >= 2 &&
+        colors.size() <= 4 &&
+        isValidHexColor(colors[0]) &&
+        isValidHexColor(colors[1]) &&
+        (colors.size() < 3 || isValidHexColor(colors[2])) &&
+        (colors.size() < 4 || isValidHexColor(colors[3]));
+    }
+
+    function isValidLogoDataUrl(val) {
+      return val is string &&
+        val.size() <= 180000 &&
+        (val.size() == 0 || val.matches('^data:image\\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$'));
+    }
+
+    // --- Validation Blueprints ---
+    function isValidWebsiteRequestData(data) {
+      return data.clientName is string && data.clientName.size() >= 2 && data.clientName.size() <= 100 &&
+        isValidEmail(data.clientEmail) &&
+        isValidWhatsapp(data.whatsapp) &&
+        data.projectGoal is string && data.projectGoal.size() >= 8 && data.projectGoal.size() <= 1500 &&
+        isValidPaletteId(data.paletteId) &&
+        isValidPaletteColors(data.paletteColors) &&
+        isValidTemplateId(data.templateId) &&
+        data.deviceType in ['desktop', 'mobile'] &&
+        isValidStatus(data.status) &&
+        data.clientSessionId is string && data.clientSessionId.size() >= 4 && data.clientSessionId.size() <= 80 && data.clientSessionId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        (!('projectName' in data) || (data.projectName is string && data.projectName.size() <= 120)) &&
+        (!('logoName' in data) || (data.logoName is string && data.logoName.size() <= 120)) &&
+        (!('logoDataUrl' in data) || isValidLogoDataUrl(data.logoDataUrl)) &&
+        (!('extraNotes' in data) || (data.extraNotes is string && data.extraNotes.size() <= 2000)) &&
+        (!('ownerUid' in data) || (data.ownerUid is string && data.ownerUid.size() <= 128 && data.ownerUid.matches('^[a-zA-Z0-9_\\-]+$'))) &&
+        (!('parentRequestId' in data) || (data.parentRequestId is string && data.parentRequestId.size() <= 128 && data.parentRequestId.matches('^[a-zA-Z0-9_\\-]+$')));
+    }
+
+    function hasStrictWebsiteRequestCreateKeys(data) {
+      return data.keys().hasAll([
+          'clientName',
+          'clientEmail',
+          'whatsapp',
+          'projectGoal',
+          'paletteId',
+          'paletteColors',
+          'templateId',
+          'deviceType',
+          'status',
+          'clientSessionId',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'clientName',
+          'clientEmail',
+          'whatsapp',
+          'projectName',
+          'projectGoal',
+          'paletteId',
+          'paletteColors',
+          'templateId',
+          'logoName',
+          'logoDataUrl',
+          'extraNotes',
+          'deviceType',
+          'status',
+          'clientSessionId',
+          'ownerUid',
+          'parentRequestId',
+          'createdAt',
+          'updatedAt'
+        ]);
+    }
+
+    function isValidCommentData(data) {
+      return data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 80 &&
+        data.content is string && data.content.size() >= 3 && data.content.size() <= 600 &&
+        data.createdAt is timestamp &&
+        (!('projectTitle' in data) || (data.projectTitle is string && data.projectTitle.size() <= 100)) &&
+        (!('ownerUid' in data) || (data.ownerUid is string && data.ownerUid.size() <= 128 && data.ownerUid.matches('^[a-zA-Z0-9_\\-]+$')));
+    }
+
+    function hasStrictCommentCreateKeys(data) {
+      return data.keys().hasAll(['authorName', 'content', 'createdAt']) &&
+        data.keys().hasOnly(['authorName', 'projectTitle', 'content', 'ownerUid', 'createdAt']);
+    }
+
+    // --- Health check path for startup testConnection() ---
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // --- Admin Allowlist (console-managed only) ---
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && isSignedIn() && request.auth.uid == adminUid;
+      allow list, create, update, delete: if false;
+    }
+
+    // --- Website Requests (contains PII: strictly restricted read/list/delete) ---
+    match /website_requests/{requestId} {
+      allow get: if isValidId(requestId) && (
+        isAdmin() ||
+        (isSignedIn() && 'ownerUid' in existing() && existing().ownerUid == request.auth.uid)
+      );
+
+      allow list: if isAdmin() || (
+        isSignedIn() && existing().ownerUid == request.auth.uid
+      );
+
+      allow create: if isValidId(requestId) &&
+        hasStrictWebsiteRequestCreateKeys(incoming()) &&
+        isValidWebsiteRequestData(incoming()) &&
+        incoming().status == 'new' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (!('ownerUid' in incoming()) || (isSignedIn() && incoming().ownerUid == request.auth.uid));
+
+      allow update: if isSignedIn() &&
+        isValidId(requestId) &&
+        isValidWebsiteRequestData(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().clientSessionId == existing().clientSessionId &&
+        incoming().updatedAt == request.time &&
+        (!('ownerUid' in existing()) || incoming().ownerUid == existing().ownerUid) && (
+          // Tier 1: Admin can update status and notes even after completion
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status',
+            'extraNotes',
+            'updatedAt'
+          ])) ||
+          // Tier 2: Authenticated owner can edit own request while not completed
+          (
+            'ownerUid' in existing() &&
+            existing().ownerUid == request.auth.uid &&
+            existing().status != 'completed' &&
+            incoming().status == existing().status &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'clientName',
+              'clientEmail',
+              'whatsapp',
+              'projectName',
+              'projectGoal',
+              'paletteId',
+              'paletteColors',
+              'templateId',
+              'logoName',
+              'logoDataUrl',
+              'extraNotes',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(requestId) && (
+        isAdmin() ||
+        (isSignedIn() && 'ownerUid' in existing() && existing().ownerUid == request.auth.uid)
+      );
+    }
+
+    // --- Public Comments (Zero PII) ---
+    match /comments/{commentId} {
+      allow get: if isValidId(commentId);
+      allow list: if true;
+
+      allow create: if isValidId(commentId) &&
+        hasStrictCommentCreateKeys(incoming()) &&
+        isValidCommentData(incoming()) &&
+        incoming().createdAt == request.time &&
+        (!('ownerUid' in incoming()) || (isSignedIn() && incoming().ownerUid == request.auth.uid));
+
+      allow update: if isSignedIn() &&
+        isValidId(commentId) &&
+        isValidCommentData(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        (isAdmin() || ('ownerUid' in existing() && existing().ownerUid == request.auth.uid)) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['content', 'projectTitle']);
+
+      allow delete: if isValidId(commentId) && (
+        isAdmin() ||
+        (isSignedIn() && 'ownerUid' in existing() && existing().ownerUid == request.auth.uid)
+      );
+    }
+  }
+}

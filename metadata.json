@@ -1,0 +1,6 @@
+{
+  "name": "نُسق — تصميم وتطوير المواقع",
+  "description": "منصة متكاملة لطلب وتخصيص وتصميم المواقع الاحترافية مع لوحة متابعة خاصة بكل عميل ولوحة إدارة مترابطة مع Firebase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

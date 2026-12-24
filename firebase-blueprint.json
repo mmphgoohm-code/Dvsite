@@ -1,0 +1,202 @@
+{
+  "entities": {
+    "WebsiteRequest": {
+      "title": "WebsiteRequest",
+      "description": "A client website creation request submitted through the multi-step builder.",
+      "type": "object",
+      "properties": {
+        "clientName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Client full name."
+        },
+        "clientEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 150,
+          "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+          "description": "Client email address."
+        },
+        "whatsapp": {
+          "type": "string",
+          "maxLength": 24,
+          "pattern": "^\\+?[0-9\\s\\-]{7,24}$",
+          "description": "Client WhatsApp phone number."
+        },
+        "projectName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional website or brand title."
+        },
+        "projectGoal": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 1500,
+          "description": "Description of the website purpose and core features."
+        },
+        "paletteId": {
+          "type": "string",
+          "enum": [
+            "obsidian-gold",
+            "ivory-gold",
+            "royal-yellow",
+            "midnight-amber",
+            "charcoal-cream",
+            "graphite-champagne"
+          ],
+          "description": "Selected visual color palette identifier."
+        },
+        "paletteColors": {
+          "type": "array",
+          "description": "Bounded array of hex color strings representing the chosen palette."
+        },
+        "templateId": {
+          "type": "string",
+          "enum": [
+            "editorial-commerce",
+            "corporate-grid",
+            "minimal-portfolio",
+            "saas-showcase",
+            "landing-funnel",
+            "booking-studio"
+          ],
+          "description": "Selected website layout template identifier."
+        },
+        "logoName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Original file name of the uploaded logo."
+        },
+        "logoDataUrl": {
+          "type": "string",
+          "maxLength": 180000,
+          "description": "Compressed data URL thumbnail of the client logo."
+        },
+        "extraNotes": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Additional project instructions or revisions added from the client dashboard."
+        },
+        "deviceType": {
+          "type": "string",
+          "enum": ["desktop", "mobile"],
+          "description": "Automatically detected client device category."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "reviewing", "in_progress", "completed"],
+          "description": "Workflow state of the request."
+        },
+        "clientSessionId": {
+          "type": "string",
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Anonymous client session identifier stored locally for correlating revisions."
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID when the client is signed in with Google."
+        },
+        "parentRequestId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Optional reference to an earlier submission when adding follow-up details."
+        },
+        "createdAt": {
+          "type": "timestamp",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "timestamp",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "clientName",
+        "clientEmail",
+        "whatsapp",
+        "projectGoal",
+        "paletteId",
+        "paletteColors",
+        "templateId",
+        "deviceType",
+        "status",
+        "clientSessionId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Comment": {
+      "title": "Comment",
+      "description": "Public client feedback comment containing no private contact details.",
+      "type": "object",
+      "properties": {
+        "authorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Display name of the commenter."
+        },
+        "projectTitle": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Optional project name referenced in the comment."
+        },
+        "content": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 600,
+          "description": "Comment body text."
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Optional Firebase Auth UID when signed in."
+        },
+        "createdAt": {
+          "type": "timestamp",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["authorName", "content", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Privileged admin user lookup document.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 150,
+          "description": "Verified administrator email."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "admin"],
+          "description": "Administrator role."
+        }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/website_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/WebsiteRequest" },
+      "description": "Submitted client website briefs. PII protected: readable/listable only by admin or authenticated owner."
+    },
+    "/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/Comment" },
+      "description": "Public comments section without private PII."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Server-managed administrator allowlist for role-based access control."
+    }
+  }
+}
